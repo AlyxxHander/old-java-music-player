@@ -10,7 +10,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
 
-public class MainGUIPanel extends JPanel {
+public class MainGUIPanel extends JPanel implements function.AudioPlayerListener {
   // Arch of the Component var (final)
   private final int PANEL_ARCH = 20;
   private final int SLIDER_ARCH = 10;
@@ -27,7 +27,7 @@ public class MainGUIPanel extends JPanel {
 
   // Draggable Component var
   private Point initialClick;
-  private JFrame parent;
+
   private JPanel draggablePanel;
 
   // Song Slider Var
@@ -37,6 +37,7 @@ public class MainGUIPanel extends JPanel {
   private JLabel songTimeStamp;
   private JLabel songEnd;
   private String getAbsoluteSongPath = "";
+  private AudioFormatValidator audioValidator;
 
   // Song Metadata Var
   private JLabel albumImage;
@@ -153,7 +154,7 @@ public class MainGUIPanel extends JPanel {
     hideButton.setFont(setCustomFont(10));
     hideButton.addActionListener(e -> {
       hideAllComponent(this);
-      parent.setExtendedState(JFrame.ICONIFIED);
+      ((JFrame)javax.swing.SwingUtilities.getWindowAncestor(this)).setExtendedState(JFrame.ICONIFIED);
     });
 
     // Exit Button
@@ -264,7 +265,7 @@ public class MainGUIPanel extends JPanel {
 
       if (songList != null) {
         for (File file : songList) {
-          if (file.isFile() && file.getName().endsWith(".mp3")) {
+          if (audioValidator.isSupported(file)) {
             return true;
           }
         }
@@ -274,12 +275,13 @@ public class MainGUIPanel extends JPanel {
     return false;
   }
 
-  public MainGUIPanel(JFrame parent) {
-    this.parent = parent;
-    setLayout(groupLay);
-    setOpaque(false);
+    public MainGUIPanel(AudioFormatValidator audioValidator) {
+        
+        this.audioValidator = audioValidator;
+        setLayout(groupLay);
+        setOpaque(false);
 
-    audioPlayer = new MusicPlayerFunction(this);
+        audioPlayer = new MusicPlayerFunction(this);
 
     // Song TimeStamp JLabel
     songTimeStamp = new JLabel("0:00:00");
@@ -502,8 +504,8 @@ public class MainGUIPanel extends JPanel {
         Component clickedComp = findComponentAt(MainGUIPanel.this, e.getPoint(), draggablePanel);
         if (clickedComp != null && clickedComp.equals(draggablePanel)) {
           // get location of Window (Frame)
-          int thisX = parent.getLocation().x;
-          int thisY = parent.getLocation().y;
+          JFrame pf = (JFrame)javax.swing.SwingUtilities.getWindowAncestor(MainGUIPanel.this); int thisX = pf.getLocation().x;
+          int thisY = pf.getLocation().y;
 
           // Determine how much the mouse moved since the initial click (Mouse)
           int xMoved = e.getX() - initialClick.x;
@@ -512,7 +514,7 @@ public class MainGUIPanel extends JPanel {
           // Move window to this position
           int targetX = thisX + xMoved;
           int targetY = thisY + yMoved;
-          parent.setLocation(targetX, targetY);
+          pf.setLocation(targetX, targetY);
         }
       }
     });
@@ -607,8 +609,29 @@ public class MainGUIPanel extends JPanel {
     songEnd.setText(audioPlayer.getAudioLengthAsString());
   }
 
-  // Setting a Custom Font
-  public Font setCustomFont(int size) {
-    return new Font(Font.SANS_SERIF, Font.BOLD, size);
-  }
+    // Setting a Custom Font
+    public Font setCustomFont(int size) {
+        return new Font(Font.SANS_SERIF, Font.BOLD, size);
+    }
+
+    @Override
+    public void onPlaybackTimeUpdated(int currentTimeMilis) {
+        updatePlayBackSlider(audioPlayer.convertMilisToFrame(currentTimeMilis));
+    }
+
+    @Override
+    public void onSongFinished() {
+        // Automatically handled by audio stream timer playing next song
+    }
+
+    @Override
+    public void onSongChanged() {
+        updateAudioTotalLength();
+        updateMetadataLabel();
+    }
+
+    @Override
+    public void onError(String message, String title) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.WARNING_MESSAGE);
+    }
 }
