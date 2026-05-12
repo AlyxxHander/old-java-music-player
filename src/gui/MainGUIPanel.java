@@ -1,6 +1,7 @@
 package gui;
 
 import function.MusicPlayerFunction;
+import function.AudioPlayerListener;
 import custom_component.*;
 
 import javax.swing.*;
@@ -10,7 +11,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
 
-public class MainGUIPanel extends JPanel {
+public class MainGUIPanel extends JPanel implements AudioPlayerListener {
   // Arch of the Component var (final)
   private final int PANEL_ARCH = 20;
   private final int SLIDER_ARCH = 10;
@@ -276,11 +277,7 @@ public class MainGUIPanel extends JPanel {
 
   public MainGUIPanel(JFrame parent) {
     this.parent = parent;
-    setLayout(groupLay);
-    setOpaque(false);
-
-    audioPlayer = new MusicPlayerFunction(this);
-
+    this.audioPlayer = new MusicPlayerFunction(this);
     // Song TimeStamp JLabel
     songTimeStamp = new JLabel("0:00:00");
     songTimeStamp.setFont(setCustomFont(12));
@@ -338,14 +335,6 @@ public class MainGUIPanel extends JPanel {
         audioPlayer.stopAudio();
         audioPlayer.playPreviousSong();
         System.out.println("Play Prev Song ...");
-
-        // Set SongSlider Max value and update End of the song Label
-        updateAudioTotalLength();
-
-        // Update song metadata
-        audioPlayer.updateSongMetadata();
-        updateMetadataLabel();
-
       } else {
         JOptionPane.showMessageDialog(
             this,
@@ -370,13 +359,6 @@ public class MainGUIPanel extends JPanel {
           // Play Music
           audioPlayer.playNextSong();
           System.out.println("PLAYING ...");
-
-          // Set SongSlider Max value and update End of the song Label
-          updateAudioTotalLength();
-
-          // Update song metadata
-          audioPlayer.updateSongMetadata();
-          updateMetadataLabel();
         }
         // If Button Icon is resume button then audio is resumed
         else {
@@ -436,13 +418,6 @@ public class MainGUIPanel extends JPanel {
         audioPlayer.stopAudio();
         audioPlayer.playNextSong();
         System.out.println("Play Next Song ...");
-
-        // Set SongSlider Max value and update End of the song Label
-        updateAudioTotalLength();
-
-        // Update song metadata
-        audioPlayer.updateSongMetadata();
-        updateMetadataLabel();
       } else {
         JOptionPane.showMessageDialog(
             this,
@@ -496,6 +471,7 @@ public class MainGUIPanel extends JPanel {
         }
       }
     });
+    // Listener methods moved out of constructor
     addMouseMotionListener(new MouseMotionAdapter() {
       @Override
       public void mouseDragged(MouseEvent e) {
@@ -611,4 +587,24 @@ public class MainGUIPanel extends JPanel {
   public Font setCustomFont(int size) {
     return new Font(Font.SANS_SERIF, Font.BOLD, size);
   }
+
+  // Listener method implementations
+    @Override
+    public void onPlaybackTimeUpdated(int currentTimeMillis) {
+        int frame = audioPlayer.convertMilisToFrame(currentTimeMillis);
+        updatePlayBackSlider(frame);
+    }
+
+    @Override
+    public void onSongFinished() {
+        // No additional UI actions needed currently.
+    }
+
+    @Override
+    public void onSongChanged(String newSongPath) {
+        // Update UI after song change
+        updateAudioTotalLength();
+        updateMetadataLabel();
+        updatePlayBackSlider(0);
+    }
 }
